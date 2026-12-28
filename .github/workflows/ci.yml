@@ -15,3 +15,19 @@ jobs:
           python-version: "3.12"
       - run: pip install pytest
       - run: pytest -q
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image (no push - CI only proves it builds)
+        run: docker build -t ci-demo:ci .
+      - name: Scan image (Trivy)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ci-demo:ci
+          format: table
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+          # Ignore unfixed base-image CVEs (same as the real project's ci.yml)
+          ignore-unfixed: true
