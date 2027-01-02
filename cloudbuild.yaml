@@ -1,0 +1,39 @@
+# 每次 push 到 main，Cloud Build 自动构建镜像、推到 test-image 仓库、更新 Cloud Run 的 test-server。
+# 用 $COMMIT_SHA 作为不可变 tag，与真实项目 cloudbuild.yaml 同款模式。
+steps:
+  - id: 'build-image'
+    name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '-t'
+      - 'asia-southeast1-docker.pkg.dev/$PROJECT_ID/test-image/test-server:$COMMIT_SHA'
+      - '-t'
+      - 'asia-southeast1-docker.pkg.dev/$PROJECT_ID/test-image/test-server:latest'
+      - '.'
+
+  - id: 'push-image'
+    name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'push'
+      - '--all-tags'
+      - 'asia-southeast1-docker.pkg.dev/$PROJECT_ID/test-image/test-server'
+
+  - id: 'deploy'
+    name: 'gcr.io/cloud-builders/gcloud'
+    waitFor: ['push-image']
+    args:
+      - 'run'
+      - 'deploy'
+      - 'test-server'
+      - '--image=asia-southeast1-docker.pkg.dev/$PROJECT_ID/test-image/test-server:$COMMIT_SHA'
+      - '--region=asia-southeast1'
+      - '--project=$PROJECT_ID'
+      - '--port=18080'
+      - '--quiet'
+
+images:
+  - 'asia-southeast1-docker.pkg.dev/$PROJECT_ID/test-image/test-server:$COMMIT_SHA'
+  - 'asia-southeast1-docker.pkg.dev/$PROJECT_ID/test-image/test-server:latest'
+
+options:
+  logging: CLOUD_LOGGING_ONLY
